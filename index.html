@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trasferimento</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trasferimento">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b111d">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0b111d;color:#e8eef7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+.wrap{max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 18px}
+h1{font-size:22px;font-weight:600;margin:0;white-space:nowrap}
+.card{background:#1a2a3b;border-radius:18px;padding:22px}
+.btn{width:36px;height:36px;border-radius:50%;border:1px solid #374a5d;background:transparent;color:#e8eef7;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:none}
+.btn:hover{background:#233446}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.ok{color:#4ade80;border-color:#4ade80}
+.btn.danger{background:#dc2626;border-color:#dc2626;color:#fff}
+.main{background:#7c3aed;border-color:#7c3aed;color:#fff;width:auto;height:44px;border-radius:22px;padding:0 22px;gap:10px;font-size:16px;white-space:nowrap}
+.main:hover{background:#6d28d9}
+.main svg{width:20px;height:20px}
+input[type=email],input[type=password]{width:100%;height:48px;border-radius:16px;border:1px solid #374a5d;background:#0b111d;color:#e8eef7;padding:0 16px;font-size:16px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center}
+.msg{font-size:14px;color:#9fb0c3;margin:14px 0 0;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.err{color:#f87171}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:18px}
+.item{background:#1a2a3b;border-radius:18px;overflow:hidden}
+.thumb{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#0b111d}
+.bar{display:flex;gap:8px;justify-content:center;padding:10px}
+.name{font-size:12px;color:#9fb0c3;padding:8px 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.empty{text-align:center;color:#9fb0c3;margin-top:28px;font-size:15px;white-space:nowrap}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="vLogin" class="hidden">
+<header><h1>Trasferimento</h1></header>
+<div class="card">
+<input id="email" type="email" autocomplete="username" value="trasferimento@trasferimento.example" readonly>
+<input id="pass" type="password" autocomplete="current-password" placeholder="Password">
+<button class="btn main" id="btnLogin" type="button">Entra</button>
+<p class="msg" id="msgLogin"></p>
+</div>
+</div>
+
+<div id="vApp" class="hidden">
+<header>
+<h1>Trasferimento</h1>
+<div class="row">
+<button class="btn" id="btnRefresh" type="button" aria-label="Aggiorna"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+<button class="btn" id="btnLogout" type="button" aria-label="Esci"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+</div>
+</header>
+<div class="card">
+<button class="btn main" id="btnPick" type="button"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Carica foto</button>
+<input id="file" type="file" accept="image/*,application/pdf" multiple class="hidden">
+<p class="msg" id="msgApp"></p>
+</div>
+<div id="list" class="grid"></div>
+<p id="empty" class="empty hidden">Nessuna foto caricata</p>
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var URL_SB='https://oqwaempkfrorejcgpshn.supabase.co';
+var KEY_SB='sb_publishable_1ef4RkRvw9sY2okcDxuL0g_jGQkgq3R';
+var BUCKET='foto';
+var GIORNI=7;
+var sb=supabase.createClient(URL_SB,KEY_SB);
+var $=function(id){return document.getElementById(id)};
+
+var ICO={
+copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+down:'<svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>',
+bin:'<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>',
+check:'<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>'
+};
+
+function show(v){$('vLogin').classList.toggle('hidden',v!=='login');$('vApp').classList.toggle('hidden',v!=='app')}
+function say(id,t,err){var e=$(id);e.textContent=t||'';e.classList.toggle('err',!!err)}
+
+async function avvio(){
+  var r=await sb.auth.getSession();
+  if(r.data&&r.data.session){show('app');carica()}else{show('login')}
+}
+
+$('btnLogin').onclick=async function(){
+  say('msgLogin','Accesso in corso...');
+  var r=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});
+  if(r.error){say('msgLogin',(r.error.status===400)?'Password non corretta':'Connessione non riuscita',true);return}
+  $('pass').value='';say('msgLogin','');show('app');carica();
+};
+$('pass').addEventListener('keydown',function(e){if(e.key==='Enter')$('btnLogin').click()});
+$('btnLogout').onclick=async function(){await sb.auth.signOut();show('login')};
+$('btnRefresh').onclick=function(){carica()};
+$('btnPick').onclick=function(){$('file').click()};
+
+function pulisci(n){return n.replace(/[^A-Za-z0-9._-]/g,'_')}
+function nomeBreve(n){var i=n.indexOf('_');return i>0?n.slice(i+1):n}
+
+$('file').onchange=async function(){
+  var files=Array.prototype.slice.call(this.files);
+  if(!files.length)return;
+  var ok=0,ko=0;
+  for(var i=0;i<files.length;i++){
+    say('msgApp','Carico '+(i+1)+' di '+files.length+'...');
+    var f=files[i];
+    var path=Date.now()+'-'+i+'_'+pulisci(f.name);
+    var r=await sb.storage.from(BUCKET).upload(path,f,{contentType:f.type||'application/octet-stream'});
+    if(r.error)ko++;else ok++;
+  }
+  this.value='';
+  say('msgApp',ko?('Caricati '+ok+', non riusciti '+ko):('Caricati '+ok),ko>0);
+  carica();
+};
+
+async function carica(){
+  var r=await sb.storage.from(BUCKET).list('',{limit:200,sortBy:{column:'created_at',order:'desc'}});
+  if(r.error){say('msgApp','Errore nel leggere le foto',true);return}
+  var limite=Date.now()-GIORNI*86400000;
+  var vecchi=[],ok=[];
+  (r.data||[]).forEach(function(o){
+    if(!o.name||o.id===null)return;
+    if(new Date(o.created_at).getTime()<limite)vecchi.push(o.name);else ok.push(o);
+  });
+  if(vecchi.length)await sb.storage.from(BUCKET).remove(vecchi);
+  var box=$('list');box.innerHTML='';
+  $('empty').classList.toggle('hidden',ok.length>0);
+  if(!ok.length)return;
+  var s=await sb.storage.from(BUCKET).createSignedUrls(ok.map(function(o){return o.name}),3600);
+  var mappa={};
+  (s.data||[]).forEach(function(x){mappa[x.path]=x.signedUrl});
+  ok.forEach(function(o){box.appendChild(scheda(o.name,mappa[o.name]))});
+}
+
+function scheda(nome,url){
+  var d=document.createElement('div');d.className='item';
+  var isPdf=/\.pdf$/i.test(nome);
+  var visuale;
+  if(isPdf){visuale=document.createElement('div');visuale.className='thumb';visuale.style.display='flex';visuale.style.alignItems='center';visuale.style.justifyContent='center';visuale.style.color='#9fb0c3';visuale.textContent='PDF'}
+  else{visuale=document.createElement('img');visuale.className='thumb';visuale.loading='lazy';visuale.alt=nomeBreve(nome);visuale.src=url}
+  var n=document.createElement('div');n.className='name';n.textContent=nomeBreve(nome);
+  var bar=document.createElement('div');bar.className='bar';
+  var bC=document.createElement('button');bC.className='btn';bC.type='button';bC.innerHTML=ICO.copy;bC.setAttribute('aria-label','Copia');
+  var bD=document.createElement('button');bD.className='btn';bD.type='button';bD.innerHTML=ICO.down;bD.setAttribute('aria-label','Scarica');
+  var bX=document.createElement('button');bX.className='btn';bX.type='button';bX.innerHTML=ICO.bin;bX.setAttribute('aria-label','Elimina');
+  if(!isPdf)bar.appendChild(bC);
+  bar.appendChild(bD);bar.appendChild(bX);
+  d.appendChild(visuale);d.appendChild(n);d.appendChild(bar);
+
+  bC.onclick=function(){copia(url,bC)};
+  bD.onclick=function(){scarica(url,nomeBreve(nome))};
+  var t=null;
+  bX.onclick=async function(){
+    if(!bX.classList.contains('danger')){
+      bX.classList.add('danger');bX.innerHTML=ICO.check;
+      t=setTimeout(function(){bX.classList.remove('danger');bX.innerHTML=ICO.bin},4000);
+      return;
+    }
+    clearTimeout(t);
+    var r=await sb.storage.from(BUCKET).remove([nome]);
+    if(r.error){say('msgApp','Eliminazione non riuscita',true);return}
+    d.remove();
+    if(!$('list').children.length)$('empty').classList.remove('hidden');
+  };
+  return d;
+}
+
+function lampeggia(b){
+  var vecchio=b.innerHTML;b.classList.add('ok');b.innerHTML=ICO.check;
+  setTimeout(function(){b.classList.remove('ok');b.innerHTML=vecchio},1500);
+}
+
+async function copia(url,b){
+  try{
+    var pngPromise=fetch(url).then(function(r){return r.blob()}).then(function(bl){
+      if(bl.type==='image/png')return bl;
+      return createImageBitmap(bl).then(function(bm){
+        var c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+        c.getContext('2d').drawImage(bm,0,0);
+        return new Promise(function(res){c.toBlob(res,'image/png')});
+      });
+    });
+    await navigator.clipboard.write([new ClipboardItem({'image/png':pngPromise})]);
+    lampeggia(b);say('msgApp','Copiata: incolla con Ctrl+V');
+  }catch(e){say('msgApp','Copia non riuscita: usa Scarica',true)}
+}
+
+async function scarica(url,nome){
+  try{
+    var bl=await fetch(url).then(function(r){return r.blob()});
+    var u=URL.createObjectURL(bl);
+    var a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u)},4000);
+  }catch(e){say('msgApp','Download non riuscito',true)}
+}
+
+avvio();
+</script>
+</body>
+</html>
